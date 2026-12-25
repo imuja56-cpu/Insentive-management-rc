@@ -1,0 +1,89 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Employee Incentive Management</title>
+<style>
+:root{color-scheme:light;--bg:#eef3f2;--card:#fff;--ink:#132b2a;--mut:#546b69;--line:#cbd8d6;--acc:#0b6e66;--on:#fff}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1d1c;--card:#172928;--ink:#e6f0ee;--mut:#9cb3b0;--line:#304745;--acc:#5cc7bb;--on:#08201e}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif;padding-bottom:80px}
+header{padding:14px 16px;font-weight:700;font-size:18px}main{max-width:640px;margin:auto;padding:0 12px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}h3{margin:0 0 6px;font-size:16px}
+label{display:block;color:var(--mut);font-size:13px;margin-top:8px}input,select{width:100%;padding:9px;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:7px}
+button{font:inherit;padding:9px 12px;border-radius:7px;border:1px solid var(--acc);background:none;color:var(--acc);margin:8px 6px 0 0}button.p{background:var(--acc);color:var(--on)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line)}nav button{flex:1;border:0;margin:0;padding:16px 2px;color:var(--mut)}nav button.on{color:var(--acc);font-weight:700}
+.sc{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid var(--line);padding:6px;text-align:left;vertical-align:top}.r{text-align:right;white-space:nowrap}
+.big{font-size:28px;font-weight:700}.err{color:#c4432b}small{color:var(--mut)}.g{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+@media print{:root{color-scheme:light;--bg:#fff;--card:#fff;--ink:#000;--mut:#333;--line:#999}nav,button{display:none}section{border:0}}
+</style>
+<header>Employee Incentive Management</header><main id="m"></main><nav id="n"></nav>
+<script>
+const ROLES=['Supervisor 1st Man','Supervisor 2nd Man','Supervisor 3rd Man','Senior Crew','Junior Crew','Trainee Crew','Crew Incharge'];
+const CATS={1:'Tiga Supervisor Incharge',2:'Dua Supervisor Incharge',3:'Supervisor + Crew Incharge'};
+function cfg(c,opt){const pts={'Trainee Crew':2,'Junior Crew':3,'Senior Crew':4};
+ if(c==1)return{sup:50,crew:50,pct:[40,35,25],pts};
+ if(c==2)return{sup:40,crew:60,pct:opt=='B'?[60,40]:[55,45],pts:{...pts,'Crew Incharge':4}};
+ return{sup:28,crew:72,pct:[70],pts:{...pts,'Crew Incharge':5}}}
+const dn=s=>Date.parse(s+'T00:00:00Z')/864e5;
+function calc(d){
+ const N=dn(d.end)-dn(d.start)+1,T=Number(d.total),k=cfg(+d.cat,d.opt),err=[];
+ if(!(N>0))err.push('Tanggal periode belum benar.');
+ if(!Number.isSafeInteger(T)||T<=0)err.push('Total insentif harus Rupiah bulat lebih dari 0.');
+ if(!d.emp.length)err.push('Belum ada karyawan.');
+ const names=new Set();
+ const list=d.emp.map(e=>{const nm=e.name.trim();if(!nm)err.push('Ada nama kosong.');else if(names.has(nm.toLowerCase()))err.push('Nama ganda: '+nm+'. Gabungkan riwayatnya.');names.add(nm.toLowerCase());
+  const used=[];let s=0,c=0;
+  const rows=(e.rot?e.rows:[e.rows[0]]).map(x=>{const a=e.rot?dn(x.from):dn(d.start),b=e.rot?dn(x.to):dn(d.end),days=b-a+1;
+   if(!(days>0)||a<dn(d.start)||b>dn(d.end))err.push(nm+': tanggal riwayat kosong, terbalik, atau di luar periode.');
+   if(used.some(u=>a<=u[1]&&b>=u[0]))err.push(nm+': ada hari yang terhitung ganda.');used.push([a,b]);
+   const i=ROLES.indexOf(x.role),isS=i<3,p=isS?k.pct[i]:k.pts[x.role];
+   if(p===undefined)err.push(nm+': '+x.role+' tidak ada di kategori ini.');
+   else if(isS)s+=p*days;else c+=p*days;
+   return{role:x.role,days,isS,p,from:x.from,to:x.to}});
+  return{name:nm,rot:e.rot,rows,s,c,hari:rows.reduce((t,x)=>t+x.days,0)}});
+ const S=list.reduce((t,e)=>t+e.s,0),C=list.reduce((t,e)=>t+e.c,0);
+ if(!S)err.push('Belum ada supervisor.');if(!C)err.push('Belum ada crew.');
+ if(err.length)return{err:[...new Set(err)]};
+ const den=100n*BigInt(S)*BigInt(C);
+ list.forEach(e=>{const num=BigInt(T)*(BigInt(k.sup*e.s)*BigInt(C)+BigInt(k.crew*e.c)*BigInt(S));e.pay=Number(num/den);e.rem=num%den;e.exact=e.pay+Number(e.rem)/Number(den);e.poin=e.c/N});
+ let left=T-list.reduce((t,e)=>t+e.pay,0);const extra=left;
+ [...list].sort((a,b)=>a.rem<b.rem?1:a.rem>b.rem?-1:0).slice(0,left).forEach(e=>{e.pay++;e.plus=1});
+ return{N,T,k,list,S,C,extra,poin:C/N,nilai:T*k.crew/100/(C/N),sum:list.reduce((t,e)=>t+e.pay,0)}}
+if(typeof document!='undefined'){
+const rp=n=>'Rp'+Math.round(n).toLocaleString('id-ID'),f=n=>n.toLocaleString('id-ID',{maximumFractionDigits:4}),esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const blank=()=>({id:Date.now(),store:'',month:'',year:new Date().getFullYear(),start:'',end:'',total:'',cat:1,opt:'A',emp:[]});
+const get=(k,v)=>{try{return JSON.parse(localStorage[k])||v}catch(e){return v}},put=(k,v)=>{try{localStorage[k]=JSON.stringify(v)}catch(e){alert('Data tidak bisa disimpan di browser ini.')}};
+let D=get('draft',blank()),H=get('hist',[]),tab='Data';
+const save=()=>put('draft',D),m=document.getElementById('m');
+const inp=(l,k,t='text')=>`<label>${l}<input type="${t}" value="${esc(D[k])}" onchange="set('${k}',this.value)"></label>`;
+const sel=(v,arr,on)=>`<select onchange="${on}">${arr.map(([a,b])=>`<option value="${a}" ${a==v?'selected':''}>${b}</option>`).join('')}</select>`;
+const roles=()=>ROLES.filter((r,i)=>{const k=cfg(+D.cat,D.opt);return i<3?i<k.pct.length:k.pts[r]}).map(r=>[r,r]);
+window.set=(k,v)=>{D[k]=v;save();draw()};
+window.ed=(i,k,v,j)=>{if(j===undefined)D.emp[i][k]=v;else D.emp[i].rows[j][k]=v;save();draw()};
+window.add=()=>{const n=Math.max(1,+qn.value||1),r=qr.value;for(let i=0;i<n;i++){let x=1;while(D.emp.some(e=>e.name==r+' '+x))x++;D.emp.push({name:r+' '+x,rot:false,rows:[{role:r,from:D.start,to:D.end}]})}save();draw()};
+window.row=i=>{D.emp[i].rows.push({role:D.emp[i].rows[0].role,from:'',to:D.end});save();draw()};
+window.del=(i,j)=>{if(!confirm('Hapus data ini?'))return;j===undefined?D.emp.splice(i,1):D.emp[i].rows.splice(j,1);save();draw()};
+window.go=t=>{tab=t;draw();scrollTo(0,0)};
+window.simpan=()=>{H=[JSON.parse(JSON.stringify(D)),...H.filter(x=>x.id!=D.id)];put('hist',H);alert('Perhitungan disimpan.')};
+window.baru=()=>{if(confirm('Mulai baru? Data yang belum disimpan akan hilang.')){D=blank();save();go('Data')}};
+window.buka=i=>{D=JSON.parse(JSON.stringify(H[i]));save();go('Hasil')};
+window.hapus=i=>{if(confirm('Hapus riwayat ini?')){H.splice(i,1);put('hist',H);draw()}};
+const judul=()=>`${D.store||'Store'} - ${D.month} ${D.year} (${D.start} s.d. ${D.end})`;
+window.csv=()=>{const r=calc(D),q=v=>{let s=String(v);if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
+ const a=[['Laporan Insentif',judul()],['Kategori',CATS[D.cat]],['Total',r.T],['Dana supervisor (%)',r.k.sup],['Dana crew (%)',r.k.crew],['Total poin',f(r.poin)],['Nilai 1 poin',f(r.nilai)],[],['Nama','Riwayat (jabatan, hari, persen/poin)','Hari aktif','Poin prorata','Sebelum bulat','Insentif'],...r.list.map(e=>[e.name,e.rows.map(x=>`${x.role} ${x.days} hr ${x.p}${x.isS?'%':' poin'}`).join(' | '),e.hari,f(e.poin),f(e.exact),e.pay]),['Total dibagikan','','','','',r.sum]];
+ const u=document.createElement('a');u.href=URL.createObjectURL(new Blob(['\ufeff'+a.map(x=>x.map(q).join(';')).join('\r\n')],{type:'text/csv'}));u.download=`insentif-${D.year}-${D.month}.csv`;u.click()};
+window.bagi=async()=>{const r=calc(D),t=['Laporan Insentif '+judul(),'Total: '+rp(r.T),...r.list.map(e=>e.name+': '+rp(e.pay))].join('\n');
+ try{if(navigator.share)await navigator.share({text:t});else{await navigator.clipboard.writeText(t);alert('Ringkasan disalin.')}}catch(e){}};
+window.contoh=c=>{const s='2026-12-01',e='2026-12-31',p=(name,role)=>({name,rot:false,rows:[{role,from:s,to:e}]});
+ D={...blank(),store:'Contoh',month:'Desember',year:2026,start:s,end:e,total:10000000,cat:c,emp:[p('Budi','Supervisor 1st Man'),...(c<3?[p('Citra','Supervisor 2nd Man')]:[]),...(c==1?[p('Dedi','Supervisor 3rd Man')]:[]),p('Eka','Junior Crew'),p('Fajar','Trainee Crew'),{name:'Andi',rot:true,rows:[{role:'Senior Crew',from:s,to:'2026-12-14'},{role:c==1?'Junior Crew':'Crew Incharge',from:'2026-12-15',to:e}]}]};save();go('Hasil')};
+function hasil(){const r=calc(D);if(r.err)return`<section class="err"><h3>Perlu diperbaiki</h3>${r.err.map(esc).join('<br>')}</section>`;
+ const tb=(h,rows)=>`<div class="sc"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(a=>`<tr>${a.map((x,i)=>`<td class="${i==a.length-1?'r':''}">${x}</td>`).join('')}</tr>`).join('')}</table></div>`;
+ const ds=r.T*r.k.sup/100,dc=r.T*r.k.crew/100;
+ return`<section><h3>${esc(judul())}</h3>${CATS[D.cat]}<div class="big">${rp(r.T)}</div>Supervisor ${r.k.sup}%: ${rp(ds)}<br>Crew ${r.k.crew}%: ${rp(dc)}<br>Total poin crew: ${f(r.poin)}<br>Nilai 1 poin: Rp${f(r.nilai)}<br>Karyawan: ${r.list.length}, rotasi: ${r.list.filter(e=>e.rot).length}</section>
+ <section><h3>Insentif per karyawan</h3>${tb(['Nama','Jabatan','Hari','Poin','Insentif'],r.list.map(e=>[esc(e.name),e.rows.map(x=>x.role+(x.isS?` (${x.p}%)`:'')).join('<br>'),e.rows.map(x=>x.days).join('<br>'),f(e.poin),rp(e.pay)]))}</section>
+ <section><h3>Rumus</h3><small>Periode ${r.N} hari.${D.cat==3?' Supervisor: 40% × 70% = 28%. Crew: 60% + (40% × 30%) = 72%.':''}<br>Poin prorata = poin × hari aktif ÷ ${r.N}.<br>Crew = poin prorata × (dana crew ÷ total poin).<br>Supervisor = dana supervisor × (persen × hari) ÷ jumlah (persen × hari) semua supervisor.</small>
+ ${r.list.map(e=>`<p><b>${esc(e.name)}</b>${e.rows.map(x=>`<br>${x.role}, ${x.days} hari: `+(x.isS?`${rp(ds)} × (${x.p} × ${x.days}) ÷ ${r.S} = Rp${f(ds*x.p*x.days/r.S)}`:`${x.p} × ${x.days} ÷ ${r.N} = ${f(x.p*x.days/r.N)} poin (normal ${x.p}) → Rp${f(x.p*x.days/r.N*r.nilai)}`)).join('')}<br>Total Rp${f(e.exact)} → <b>${rp(e.pay)}</b>${e.plus?' (+Rp1 sisa terbesar)':''}</p>`).join('')}</section>
+ <section><h3>Validasi</h3>Dibagikan ${rp(r.sum)} dari ${rp(r.T)}: ${r.sum==r.T?'seimbang ✓':'TIDAK seimbang'}<br>Sisa pembulatan dialokasikan: Rp${r.extra}<br><button class="p" onclick="simpan()">Simpan perhitungan</button><button onclick="go('Data')">Edit data</button><button onclick="draw()">Hitung ulang</button><button onclick="print()">Cetak / PDF</button><button onclick="csv()">Export Excel (CSV)</button><button onclick="bagi()">Bagikan</button></section>`}
+window.draw=()=>{
+ m.innerHTML=tab=='Data'?`<section>${inp('Nama store','store')}<div class="g">${inp('Bulan','month')}${inp('Tahun','year','number')}${inp('Tanggal awal','start','date')}${inp('Tanggal akhir','end','date')}</div>${inp('Total insentif (Rp, tanpa titik)','total','number')}<small>${D.total?rp(+D.total):''}</small><label>Kategori${sel(D.cat,Object.entries(CATS),"set('cat',+this.value)")}</label>${D.cat==2?`<label>Pembagian supervisor${sel(D.opt,[['A','A: 55% / 45% (lulus SPV)'],['B','B: 60% / 40% (SPV Trainee / FT)']],"set('opt',this.value)")}</label>`:''}<button class="p" onclick="go('Karyawan')">Isi karyawan</button><button onclick="baru()">Perhitungan baru</button></section><section><h3>Contoh pengujian</h3>${[1,2,3].map(c=>`<button onclick="contoh(${c})">Kategori ${c}</button>`).join('')}<br><small>Mengganti data yang sedang diisi.</small></section>`
+ :tab=='Karyawan'?`<section><h3>Tambah karyawan</h3><select id="qr">${roles().map(x=>`<option>${x[0]}</option>`).join('')}</select><label>Jumlah<input id="qn" type="number" min="1" value="1"></label><button class="p" onclick="add()">Tambah</button></section>${D.emp.map((e,i)=>`<section><input value="${esc(e.name)}" onchange="ed(${i},'name',this.value)" aria-label="Nama">${sel(e.rot?1:0,[[0,'Kerja full 1 periode'],[1,'Rotasi / masuk tengah periode']],`ed(${i},'rot',this.value=='1')`)}${(e.rot?e.rows:[e.rows[0]]).map((x,j)=>`${sel(x.role,roles().some(a=>a[0]==x.role)?roles():[[x.role,x.role+' (tidak sesuai)'],...roles()],`ed(${i},'role',this.value,${j})`)}${e.rot?`<div class="g">${['from','to'].map(k=>`<label>${k=='from'?'Mulai':'Selesai'}<input type="date" value="${x[k]}" onchange="ed(${i},'${k}',this.value,${j})"></label>`).join('')}</div><small>${x.from&&x.to?dn(x.to)-dn(x.from)+1+' hari aktif':''}</small>${e.rows.length>1?`<button onclick="del(${i},${j})">Hapus riwayat</button>`:''}`:''}`).join('')}<br>${e.rot?`<button onclick="row(${i})">Tambah riwayat</button>`:''}<button onclick="del(${i})">Hapus karyawan</button></section>`).join('')}`
+ :tab=='Hasil'?hasil():`<section><h3>Riwayat</h3>${H.length?H.map((x,i)=>`<p>${esc(x.store||'Store')} - ${esc(x.month)} ${x.year}, ${rp(+x.total)}<br><button onclick="buka(${i})">Buka / edit</button><button onclick="hapus(${i})">Hapus</button></p>`).join(''):'Belum ada. Simpan perhitungan dari tab Hasil.'}</section>`;
+ document.getElementById('n').innerHTML=['Data','Karyawan','Hasil','Riwayat'].map(t=>`<button class="${t==tab?'on':''}" onclick="go('${t}')">${t}</button>`).join('')};
+draw()}
+</script></html>

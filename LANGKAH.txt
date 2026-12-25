@@ -1,0 +1,6 @@
+1. Ekstrak paket-apk.zip ini di HP.
+2. Di github.com buat repositori baru dengan "Add a README".
+3. Add file > Upload files: unggah InsentifKaryawan.zip (JANGAN diekstrak), Commit.
+4. Add file > Create new file: nama .github/workflows/apk.yml, tempel isi apk.yml, Commit.
+5. Actions > Buat APK > Run workflow (pakai "Situs desktop" bila tombol tidak terlihat).
+6. Setelah centang hijau, unduh artifact "apk", ekstrak, buka app-debug.apk, lalu Instal.
